@@ -1,0 +1,82 @@
+require("dotenv").config();
+
+const { Telegraf } = require("telegraf");
+const { loadUsers, saveUsers } = require("./database/db");
+
+const bot = new Telegraf(process.env.BOT_TOKEN);
+
+bot.start((ctx) => {
+  const id = String(ctx.from.id);
+const referrerId = ctx.startPayload;
+  let users = loadUsers();
+if (!users[id]) {
+    users[id] = {
+  id: ctx.from.id,
+  name: ctx.from.first_name || "",
+  username: ctx.from.username || "",
+  balance: 0,
+  referrals: 0,
+  referredBy: null,
+  joined: new Date().toISOString()
+};
+if (
+  referrerId &&
+  referrerId !== id &&
+  users[referrerId]
+) {
+  users[id].referredBy = referrerId;
+  users[referrerId].balance += 50;
+  users[referrerId].referrals += 1;
+}
+    saveUsers(users);
+
+    ctx.reply(
+      "🎉 Welcome to ViralNest!\n\n✅ Your account has been created.\n💰 Balance: 0 Coins"
+    );
+  } else {
+    ctx.reply(
+      `👋 Welcome back ${users[id].name}!\n\n💰 Balance: ${users[id].balance} Coins`
+    );
+  }
+});
+bot.command("refer", (ctx) => {
+  const id = String(ctx.from.id);
+  const users = loadUsers();
+
+  if (!users[id]) {
+    return ctx.reply("❌ Account not found. Use /start first.");
+  }
+
+  const botUsername = "viralnest_hub_bot";
+
+  ctx.reply(
+`🎁 Your Referral Link
+
+https://t.me/${botUsername}?start=${id}
+
+👥 Total Referrals: ${users[id].referrals}
+🎁 Reward: 50 Coins`
+  );
+});
+bot.command("balance", (ctx) => {
+  const id = String(ctx.from.id);
+
+  const users = loadUsers();
+
+  if (!users[id]) {
+    return ctx.reply("❌ Account not found. Use /start first.");
+  }
+
+  ctx.reply(
+    `👤 Name: ${users[id].name}
+🆔 ID: ${users[id].id}
+💰 Balance: ${users[id].balance} Coins`
+  );
+});
+
+bot.launch();
+
+console.log("✅ ViralNest Bot Started");
+
+process.once("SIGINT", () => bot.stop("SIGINT"));
+process.once("SIGTERM", () => bot.stop("SIGTERM"));
